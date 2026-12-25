@@ -240,6 +240,26 @@ xev        # X11：按 F14 应显示 keysym 0xffcb (F14)
 
 之后把配置写成例如 `hotkey = "f13"`、`copy_hotkey = "f14"` 即可。xkb 的 layout/options 改动在 KDE Wayland 下需要注销重登才生效。
 
+注意：系统级方案（`fkeys:basic_13-24`）和用户级 `~/.config/xkb` 方案（`screenshot:fkeys`）不要同时使用。KWin（libxkbcommon）会优先读取 `~/.config/xkb`，X11/XWayland 的 xkbcomp 则读取 `/usr/share/X11/xkb`；两处选项名不一致时，KWin 会忽略 `kxkbrc` 里的选项，而 X11 下看起来一切正常。
+
+**排查：KDE Wayland 下 F14/F15 被识别成“启动 (5)”**
+
+- 现象：在“系统设置 → 快捷键”里录制快捷键时，按鼠标的 F14/F15 显示为 `启动 (5)` / `启动 (6)`（即 `XF86Launch5` / `XF86Launch6`），不是 `F14`/`F15`；KGlobalAccel 中注册的 F14/F15 不触发。但在 X11/XWayland 下 `xmodmap -pke` 显示 keycode 191–202 是 F13–F24。
+- 原因：默认 xkb 映射中 `<FK14>..<FK18>` 是 `XF86Launch5..9`。X11 的 xkbcomp 只读 `/usr/share/X11/xkb`，而 KWin 使用的 libxkbcommon 会把 `~/.config/xkb` 排在系统路径前面。如果之前按“用户级 xkb”方案建过 `~/.config/xkb/rules/evdev`（里面只有 `screenshot:fkeys`），而 `kxkbrc` 的 `Options` 是 `fkeys:basic_13-24`，KWin 就找不到这个选项。
+- 证据：`journalctl -b 0 --no-pager | grep kwin_xkbcommon` 会看到 `XKB: Unrecognized RMLVO option "fkeys:basic_13-24" was ignored`。
+- 修复（保留系统级方案时）：
+  ```bash
+  mv ~/.config/xkb ~/.config/xkb.bak   # 移走旧的用户级覆盖
+  # 注销重新登录（KWin 只在启动时重建键位表）
+  ```
+  或者把 `~/.config/xkb/rules/evdev` 与 `kxkbrc` 的选项名改成一致，二者只保留一套。
+- 验证：
+  ```bash
+  journalctl -b 0 --no-pager | grep kwin_xkbcommon   # 不应再有 Unrecognized RMLVO option
+  ```
+  再到“系统设置 → 快捷键”录制 F14/F15，应显示 `F14`/`F15`；按鼠标快捷键应触发截图翻译，日志出现 `spectacle capture image=...`。
+- 区分硬件问题：用 `sudo evtest` 选鼠标对应的输入设备（带键盘事件的设备），按 F14 应看到 `KEY_F14 (184)`、F15 应看到 `KEY_F15 (185)`；有这些事件说明鼠标和内核驱动正常，问题在合成器的键位表。
+
 只英译中：
 
 ```toml

@@ -172,6 +172,8 @@ X11 下 `OverlayWindow` 通过全局矩形定位贴图。Wayland 不允许客户
 
 快捷键支持组合键和无修饰键的 F13-F24（例如 `f13`）。配置文件为准：每次启动和配置变更都会写入 KGlobalAccel；在 System Settings 中的临时修改会在下次启动时被配置覆盖。留空表示把该动作标记为 inactive。X11/pynput 只支持到 F20。
 
+KWin Wayland 的键位表由 libxkbcommon 按 `kxkbrc [Layout]` 构建（`Options` 只在 `ResetOldOptions=true` 时生效）。libxkbcommon 会把 `~/.config/xkb` 排在 `/usr/share/X11/xkb` 前面，而 X11/XWayland 的 xkbcomp 只读 `/usr/share/X11/xkb`：因此不要用 XWayland 的 `xmodmap`/`xkbcomp` 结果判断 KWin 键位表，也不要同时保留两套 xkb 选项名（系统级 `fkeys:basic_13-24` 与用户级 `screenshot:fkeys`）。判断方法：`journalctl -b 0 --no-pager | grep kwin_xkbcommon` 出现 `Unrecognized RMLVO option` 即 KWin 没认出选项，典型表现是快捷键录制把 F14/F15 显示成 `启动 (5)`/`启动 (6)`（`XF86Launch5/6`），此时鼠标 F14/F15 不会匹配 KGlobalAccel 的 F14/F15。
+
 `Controller` 负责配置热加载、快捷键重注册、选择层、后台流水线、贴图生命周期、系统托盘图标（`app.tray_icon` 热切换）和点击外部关闭逻辑。托盘用 `QSystemTrayIcon`（KDE 下为 StatusNotifierItem），菜单为截图、截图并复制原文、打开配置、打开日志、退出；左键单击等同触发截图。`_start_selection(mode)` 以 `pending_mode`（`translate` / `copy`）区分两条流水线；`copy` 模式完成后写入剪贴板并通知，不创建 `OverlayWindow`。
 
 ## 安装、检查和运行
